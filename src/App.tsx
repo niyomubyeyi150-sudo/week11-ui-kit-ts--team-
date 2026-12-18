@@ -1,37 +1,7 @@
+import { Button } from "./components/ui/Button";
+import { Alert } from "./components/ui/Alert";
 
-import {
-  Card,
-  Tabs,
-  TabList,
-  Tab,
-  TabPanel,
-} from "./components/ui";
-
-type Section = {
-  id: string;
-  title: string;
-  description: string;
-};
-
-const SECTIONS = [
-  {
-    id: "introduction",
-    title: "Introduction",
-    description: "Getting started with the library",
-  },
-  {
-    id: "card",
-    title: "Card",
-    description: "Polymorphic container",
-  },
-  {
-    id: "tabs",
-    title: "Tabs",
-    description: "Compound components",
-  },
-] as const satisfies readonly Section[];
-
-function App() {
+export default function App() {
   return (
     <div className="min-h-screen bg-white text-slate-950">
       {/* Header */}
@@ -595,5 +565,3 @@ function App() {
     </div>
   );
 }
-
-export default App;
