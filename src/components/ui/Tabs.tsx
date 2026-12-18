@@ -1,79 +1,146 @@
-import { createContext, useContext, useId, useState } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+
+import {
+  createContext,
+  useContext,
+  useId,
+  useState,
+} from "react";
+
+import type {
+  ComponentPropsWithoutRef,
+  ReactNode,
+} from "react";
+
 import clsx from "clsx";
 
-/** The shape of the data shared between Tabs, Tab and TabPanel. */
-export type TabsContextValue = {
+/**
+ * Shared state available to all Tabs compound components.
+ */
+type TabsContextValue = {
   active: string;
-  setActive: (value: string) => void;
+  setActive: (id: string) => void;
   baseId: string;
 };
 
-// null means "not inside a <Tabs>". The hook below turns that into a clear error.
 const TabsContext = createContext<TabsContextValue | null>(null);
 
+/**
+ * Provides access to the Tabs context.
+ * Throws an error if a Tabs component is used outside Tabs.
+ */
 function useTabs(): TabsContextValue {
-  const ctx = useContext(TabsContext);
-  if (!ctx) throw new Error("Tab components must be used inside <Tabs>");
-  return ctx;
+  const context = useContext(TabsContext);
+
+  if (!context) {
+    throw new Error(
+      "Tabs compound components must be used inside <Tabs>."
+    );
+  }
+
+  return context;
 }
 
-export type TabsProps = {
-  /** The value of the tab that is selected first. */
+/**
+ * Props accepted by the Tabs root component.
+ */
+export type TabsProps = Omit<
+  ComponentPropsWithoutRef<"div">,
+  "children"
+> & {
+  /** The value of the tab selected when Tabs first renders. */
   defaultValue: string;
   children: ReactNode;
 };
 
-export function Tabs({ defaultValue, children }: TabsProps) {
+/**
+ * Root component that manages the active tab.
+ */
+export function Tabs({
+  defaultValue,
+  children,
+  className,
+  ...rest
+}: TabsProps) {
   const [active, setActive] = useState(defaultValue);
   const baseId = useId();
-  return <TabsContext value={{ active, setActive, baseId }}>{children}</TabsContext>;
+
+  return (
+    <TabsContext.Provider value={{ active, setActive, baseId }}>
+      <div
+        className={clsx("w-full", className)}
+        {...rest}
+      >
+        {children}
+      </div>
+    </TabsContext.Provider>
+  );
 }
 
-export type TabListProps = {
-  /** Accessible name for the group of tabs. */
+/**
+ * Props accepted by the TabList component.
+ */
+export type TabListProps = Omit<
+  ComponentPropsWithoutRef<"div">,
+  "children" | "role" | "aria-label"
+> & {
+  /** Accessible name describing the group of tabs. */
   label: string;
   children: ReactNode;
 };
 
-export function TabList({ children, label }: TabListProps) {
-  // Arrow-key navigation (WAI-ARIA tabs pattern).
-  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-    const index = tabs.findIndex((t) => t === document.activeElement);
-    if (index === -1) return;
-    let next = index;
-    if (e.key === "ArrowRight") next = (index + 1) % tabs.length;
-    else if (e.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
-    else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = tabs.length - 1;
-    else return;
-    e.preventDefault();
-    tabs[next]?.focus();
-    tabs[next]?.click();
-  }
-
+/**
+ * Groups the available tabs together.
+ */
+export function TabList({
+  label,
+  children,
+  className,
+  ...rest
+}: TabListProps) {
   return (
     <div
       role="tablist"
       aria-label={label}
-      onKeyDown={onKeyDown}
-      className="flex gap-1 overflow-x-auto border-b border-slate-200"
+      className={clsx("flex gap-1 border-b border-slate-200", className)}
+      {...rest}
     >
       {children}
     </div>
   );
 }
 
-export type TabProps = {
-  /** Must match the `value` of the TabPanel it controls. */
+/**
+ * Props accepted by an individual Tab.
+ */
+export type TabProps = Omit<
+  ComponentPropsWithoutRef<"button">,
+  | "children"
+  | "value"
+  | "type"
+  | "role"
+  | "id"
+  | "aria-selected"
+  | "aria-controls"
+  | "tabIndex"
+> & {
+  /** Unique value identifying this tab within its Tabs group. */
   value: string;
   children: ReactNode;
 };
 
-export function Tab({ value, children }: TabProps) {
+/**
+ * Button that selects its matching TabPanel.
+ */
+export function Tab({
+  value,
+  children,
+  className,
+  onClick,
+  ...rest
+}: TabProps) {
   const { active, setActive, baseId } = useTabs();
   const selected = active === value;
+
   return (
     <button
       type="button"
@@ -82,33 +149,59 @@ export function Tab({ value, children }: TabProps) {
       aria-selected={selected}
       aria-controls={`${baseId}-panel-${value}`}
       tabIndex={selected ? 0 : -1}
-      onClick={() => setActive(value)}
+      onClick={(event) => {
+        setActive(value);
+        onClick?.(event);
+      }}
       className={clsx(
-        "whitespace-nowrap px-4 py-2 text-sm focus-visible:outline-2 focus-visible:outline-brand-500",
+        "px-4 py-2 text-sm font-medium transition-colors",
         selected
-          ? "border-b-2 border-brand-600 font-semibold text-brand-700"
-          : "text-slate-500 hover:text-slate-800",
+          ? "border-b-2 border-indigo-600 text-indigo-700"
+          : "text-slate-500 hover:text-slate-900",
+        className
       )}
+      {...rest}
     >
       {children}
     </button>
   );
 }
 
-export type TabPanelProps = {
+/**
+ * Props accepted by the TabPanel component.
+ */
+export type TabPanelProps = Omit<
+  ComponentPropsWithoutRef<"div">,
+  "children" | "role" | "id" | "aria-labelledby"
+> & {
+  /** Value matching the Tab that controls this panel. */
   value: string;
   children: ReactNode;
 };
 
-export function TabPanel({ value, children }: TabPanelProps) {
+/**
+ * Displays content when its matching tab is active.
+ */
+export function TabPanel({
+  value,
+  children,
+  className,
+  ...rest
+}: TabPanelProps) {
   const { active, baseId } = useTabs();
-  if (active !== value) return null;
+
+  if (active !== value) {
+    return null;
+  }
+
   return (
     <div
       role="tabpanel"
       id={`${baseId}-panel-${value}`}
       aria-labelledby={`${baseId}-tab-${value}`}
-      className="py-4 text-sm text-slate-600"
+      className={clsx("py-4 outline-none", className)}
+      tabIndex={0}
+      {...rest}
     >
       {children}
     </div>
