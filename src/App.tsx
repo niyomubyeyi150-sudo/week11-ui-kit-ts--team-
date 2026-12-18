@@ -393,7 +393,7 @@ function App() {
                       </th>
 
                       <th className="px-4 py-3 font-semibold">
-                        Description
+                        Description 
                       </th>
                     </tr>
                   </thead>
